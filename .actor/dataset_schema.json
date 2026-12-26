@@ -12,7 +12,17 @@
                     "objectNumber",
                     "title",
                     "operation",
+                    "changeType",
                     "price",
+                    "priceUnit",
+                    "currency",
+                    "priceOnRequest",
+                    "previousPrice",
+                    "priceChange",
+                    "priceChangePercent",
+                    "originalPrice",
+                    "priceReduction",
+                    "priceReductionPercent",
                     "pricePerSqm",
                     "purchasePrice",
                     "baseRent",
@@ -31,6 +41,7 @@
                     "typology",
                     "subTypology",
                     "propertyType",
+                    "propertyCategory",
                     "realEstateType",
                     "condition",
                     "interiorQuality",
@@ -51,6 +62,8 @@
                     "petsAllowed",
                     "parkingSpaces",
                     "availableFrom",
+                    "availableFromDate",
+                    "availableNow",
                     "address",
                     "street",
                     "houseNumber",
@@ -60,9 +73,17 @@
                     "quarter",
                     "state",
                     "country",
+                    "countryCode",
                     "latitude",
                     "longitude",
                     "published",
+                    "publishedAt",
+                    "daysOnMarket",
+                    "daysOnMarketApproximate",
+                    "firstSeenAt",
+                    "lastSeenAt",
+                    "removedAt",
+                    "priceHistory",
                     "isNewListing",
                     "isPrivateListing",
                     "listingType",
@@ -103,8 +124,48 @@
                         "label": "Operation",
                         "format": "text"
                     },
+                    "changeType": {
+                        "label": "Change",
+                        "format": "text"
+                    },
                     "price": {
                         "label": "Price",
+                        "format": "number"
+                    },
+                    "priceUnit": {
+                        "label": "Price unit",
+                        "format": "text"
+                    },
+                    "currency": {
+                        "label": "Currency",
+                        "format": "text"
+                    },
+                    "priceOnRequest": {
+                        "label": "Price on request",
+                        "format": "boolean"
+                    },
+                    "previousPrice": {
+                        "label": "Previous price",
+                        "format": "number"
+                    },
+                    "priceChange": {
+                        "label": "Price change",
+                        "format": "number"
+                    },
+                    "priceChangePercent": {
+                        "label": "Price change %",
+                        "format": "number"
+                    },
+                    "originalPrice": {
+                        "label": "Original price",
+                        "format": "number"
+                    },
+                    "priceReduction": {
+                        "label": "Price reduction",
+                        "format": "number"
+                    },
+                    "priceReductionPercent": {
+                        "label": "Price reduction %",
                         "format": "number"
                     },
                     "pricePerSqm": {
@@ -177,6 +238,10 @@
                     },
                     "propertyType": {
                         "label": "Property type",
+                        "format": "text"
+                    },
+                    "propertyCategory": {
+                        "label": "Property category",
                         "format": "text"
                     },
                     "realEstateType": {
@@ -259,6 +324,14 @@
                         "label": "Available from",
                         "format": "text"
                     },
+                    "availableFromDate": {
+                        "label": "Available from (date)",
+                        "format": "date"
+                    },
+                    "availableNow": {
+                        "label": "Available now",
+                        "format": "boolean"
+                    },
                     "address": {
                         "label": "Address",
                         "format": "text"
@@ -295,6 +368,10 @@
                         "label": "Country",
                         "format": "text"
                     },
+                    "countryCode": {
+                        "label": "Country code",
+                        "format": "text"
+                    },
                     "latitude": {
                         "label": "Latitude",
                         "format": "number"
@@ -306,6 +383,34 @@
                     "published": {
                         "label": "Published",
                         "format": "text"
+                    },
+                    "publishedAt": {
+                        "label": "Published on",
+                        "format": "date"
+                    },
+                    "daysOnMarket": {
+                        "label": "Days on market",
+                        "format": "number"
+                    },
+                    "daysOnMarketApproximate": {
+                        "label": "Days on market approximate",
+                        "format": "boolean"
+                    },
+                    "firstSeenAt": {
+                        "label": "First seen",
+                        "format": "date"
+                    },
+                    "lastSeenAt": {
+                        "label": "Last seen",
+                        "format": "date"
+                    },
+                    "removedAt": {
+                        "label": "Removed",
+                        "format": "date"
+                    },
+                    "priceHistory": {
+                        "label": "Price history",
+                        "format": "array"
                     },
                     "isNewListing": {
                         "label": "New listing",

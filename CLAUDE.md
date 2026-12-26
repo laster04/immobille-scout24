@@ -53,7 +53,10 @@ PROPERTY_LIST (handlePropertyList)
         (re-derives the same search URL through `nextPageUrl`, carrying requestPayload forward)
 
 PROPERTY (handleProperty)
-  └─ handleOneProperty → pushListing (Actor.pushData; stops the crawler at the max charge)
+  └─ handleOneProperty → observe (monitoring) → pushListing (Actor.pushData; stops the crawler at the max charge)
+
+KNOWN_CHECK (handleKnownCheck) — second crawler.run(), only with detectPriceChanges / detectRemovedListings:
+  known listings the searches did not return, looked up one by one (max 2,000 per run, longest unchecked first)
 ```
 
 Routing is a plain `switch (label)` inside `requestHandler` in `main.js`, not `createCheerioRouter`. `startUrl` wins over everything else; radius search wins over `district`; if nothing is usable, `Actor.fail()`.
@@ -83,7 +86,9 @@ When a `startUrl` is a website search/shape URL, `propertyType` and `operation` 
 
 - `RUN_STATE` in the default KV store (auto-saved, survives migration): `claimed` expose ids, `count` (claims, toward `maxItems` for the **whole run**), `pushed`, and `budget` — how many items the user's max charge covered at the start, taken once (null = no cap). `claimListing()` is synchronous so concurrent handlers can't double-claim; it returns `ok|duplicate|known|limit|budget`. Claims happen at enqueue time, so the budget check subtracts claimed-but-not-pushed listings and no detail request is made past the max charge. `failedRequestHandler` releases a claim whose detail request failed for good.
 - Billing is the built-in `apify-default-dataset-item` event (Store price $1.50 Free → $0.80 Gold+, plus `apify-actor-start` $0.005). The platform charges it on dataset writes, so nothing calls `Actor.charge()`. **The SDK doesn't track that synthetic event in local runs** (local `pushData` isn't the patched client), which is why the budget is also counted from `RUN_STATE` and not only from `calculateMaxEventChargeCountWithinLimit`. Local PPE simulation: `ACTOR_MAX_TOTAL_CHARGE_USD=25 APIFY_CHARGED_ACTOR_EVENT_COUNTS='{}' APIFY_ACTOR_PRICING_INFO='{"pricingModel":"PAY_PER_EVENT","pricingPerEvent":{"actorChargeEvents":{"apify-default-dataset-item":{"eventTitle":"Result","eventPriceUsd":0.0015}}}}'` — locally every event costs $1, so that's a 25-item cap.
-- Monitoring (`monitoringMode`): returned ids live in the named KV store `immoscout24-monitoring` under `SEEN-<sha1 of searchDefinition>` (built in `main.js`; saved after `crawler.run()`). The definition leaves out limits and sorting, strips `sorting`/`pagenumber` from URLs, and **only contains keys that are set** — adding a key that is always present would change every user's hash and reset their lists. Monitoring forces `sortBy: newest`; `-firstactivation` is strictly ordered across pages (verified), so `handlePropertyList` stops at the first page with no `ok` claim and at least one `known`. Pasted expose URLs are claimed in `handleProperty` with `ignoreKnown` (always returned).
+- Monitoring (`monitoringMode`): returned ids live in the named KV store `immoscout24-monitoring` under `SEEN-<sha1 of searchDefinition>` (built in `main.js`; saved after `crawler.run()`). The definition leaves out limits and sorting, strips `sorting`/`pagenumber` from URLs, and **only contains keys that are set** — adding a key that is always present would change every user's hash and reset their lists. Monitoring forces `sortBy: newest`; `-firstactivation` is strictly ordered across pages (verified), so `handlePropertyList` stops at the first page with no `ok` claim and at least one `known`. Pasted expose URLs are claimed in `handleProperty` without `seen` (always returned).
+- Change tracking (`detectPriceChanges`, `detectRemovedListings`; modelled on idealista-mp-actor): each list entry is a record, see the key legend in `src/history.js` (a plain `1` in lists from before Dec 2026 — no price or date, so its removal is noted without a charged row). **The card price is the warm rent for rentals while `price` is the cold rent**, so a card price is only compared with an earlier card price (`c`) and only triggers a detail request; the row is pushed when the detail price (`p`) really changed. `c` stays untouched while price changes are off. With either switch on, a search is read to its end, all pages side by side unless `maxItems` is set. The switches are not in `searchDefinition`.
+- A removed listing answers `404` with `ERROR_RESOURCE_NOT_FOUND` (44 of 60 listings from Nov 2026 did in Dec) — only that counts as removed. There is no removal date or reason. Records are saved pretty-printed (~240 bytes each); `fitIntoRecord()` shrinks a list before it hits the platform's 9 MB.
 - Developer-project cards (type `DEVELOPER_PROJECT_RESULT`, up to 8 of 20 on a page) are skipped — only `EXPOSE_RESULT` is scraped. A search's `totalResults` counts them, so item totals come out below it.
 
 The input schema has no float type, so radius search takes `coordinates` as a `"lat, lng"` string that `parseCoordinates()` splits; a malformed value fails the run with a readable message.
@@ -96,7 +101,9 @@ Every search request gets a hand-built `searchUniqueKey()` (`scope-page-property
 
 ### Output
 
-`handleOneProperty` builds ~67 fields. The bulk comes from `adTargetingParameters` (`obj_*`), which is **language-independent** and therefore the primary source; only `baths`, `bedrooms`, `availableFrom`, `subTypology` and the price fallback are read from English attribute labels. Numbers are emitted as numbers (`price`, `size`, `rooms`, rents, year, …), flags as booleans via `toBool` (`'y'`/`'n'`/`'no_information'`), geo values de-underscored via `unslug`.
+`handleOneProperty` builds ~80 fields. The bulk comes from `adTargetingParameters` (`obj_*`), which is **language-independent** and therefore the primary source; only `baths`, `bedrooms`, `availableFrom`, `subTypology` and the price fallback are read from English attribute labels. Numbers are emitted as numbers (`price`, `size`, `rooms`, rents, year, …), flags as booleans via `toBool` (`'y'`/`'n'`/`'no_information'`), geo values de-underscored via `unslug`.
+
+Normalization lives in `src/normalize.js` (pure functions). `no_information` and `xxx` are dropped before mapping; a price of `0` means "on request". Age comes only from the card's relative text (`published`: exact to the day up to ~25 days, then months/years → `daysOnMarketApproximate`); the expose has no date (`onlineSince` is null without a Plus account). `originalPrice` sits on the highlighted `TOP_ATTRIBUTES` entry (`type: REDUCED_PRICE`). Commercial listings have no price key at all: price, unit (`Rent/m²` vs `Rent/M`) and sale/rent come from that same entry.
 
 Type quirks worth remembering: houses use `obj_buildingType` + `obj_lotArea` where apartments use `obj_typeOfFlat` + `obj_livingSpace`; the `subTypology` label match must exclude the energy block (`'Energy identification type:'` also ends in `type:`); `TOP_ATTRIBUTES`'s highlighted text is the price fallback for types without a price key (e.g. garages).
 
@@ -109,7 +116,9 @@ python3 -c "import json,glob;o=set();[o.update(json.load(open(f))) for f in glob
 ### Key files
 
 - `src/main.js` — input parsing/normalization, monitoring `searchDefinition`, start-request building, crawler setup (`maxConcurrency: 10`, `maxRequestRetries: 8`), label routing, `failedRequestHandler`
-- `src/state.js` — run state, claims, max-charge budget, `pushListing`, monitoring store
+- `src/state.js` — run state, claims, max-charge budget, `pushListing`, monitoring store, removed/unread listings
+- `src/history.js` — the monitoring record of one listing and the rows made from it (pure)
+- `src/normalize.js` — price, age, date, address and country parsing shared by DE and AT (pure)
 - `tasks/` — `example-tasks.json` (Store example tasks + `test-*` tasks), `create-tasks.mjs`, `download-runs.mjs`
 - `src/routes.js` — `handleDistrictSearch`, `handlePropertyList`, `handleProperty`; `handleOneProperty` maps raw API JSON → output schema
 - `src/ListingSearchHelper.js` — URL parsing (`parseWebSearchUrl`, `parseShapeUrl`), URL building (`getSearchUrl`, `getShapeSearchUrl`, `getRadiusSearchUrl`, `buildSearchQuery`), `buildFilterParams`, `searchUniqueKey`, `getRealEstateTypeOperation`
@@ -132,6 +141,7 @@ python3 -c "import json,glob;o=set();[o.update(json.load(open(f))) for f in glob
 
 ### Known rough edges
 
+- **`buero-mieten` / `buero-kaufen` URLs are read as apartments** — only `bueroflaeche-*` is mapped, and an unknown slug falls back to the `propertyType` input without a warning.
 - **`gastronomy` + `sale` returns `realestatetype=industry`** in `getRealEstateTypeOperation()` (rent maps to `industry` too, with `priceType=lease`). Looks like a copy/paste slip, unverified against the API.
 - **`solid-house`** is an input-schema property type with no `URL_SEGMENT_MAP` slug — reachable via the input path only.
 - The Console default run timeout was 300 s (Nov 2026) — too short for a run without `maxItems` (one detail request per listing). Raise it in Console like Cian's (3600 s).

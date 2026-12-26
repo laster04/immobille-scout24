@@ -26,6 +26,22 @@
         }
     },
     {
+        "name": "price-changes-and-delisted-apartments-berlin",
+        "title": "Price Changes & Delisted Apartments in Berlin (3+ Rooms)",
+        "description": "Track 3+ room Berlin apartments between €300,000 and €350,000: new listings, price changes and listings taken down, with days on market and price history. Schedule it daily.",
+        "input": {
+            "district": "Berlin",
+            "operation": "sale",
+            "propertyType": "apartment",
+            "minPrice": 300000,
+            "maxPrice": 350000,
+            "minRooms": 3,
+            "monitoringMode": true,
+            "detectPriceChanges": true,
+            "detectRemovedListings": true
+        }
+    },
+    {
         "name": "3-room-apartments-to-rent-hamburg-with-balcony",
         "title": "3+ Room Apartments to Rent in Hamburg with Balcony",
         "description": "Hamburg rental apartments with 3 or more rooms and a balcony. Base rent, service charge, total rent, size, floor, address and contact as CSV, Excel or JSON.",
@@ -139,6 +155,19 @@
             "operation": "rent",
             "propertyType": "apartment",
             "monitoringMode": true
+        }
+    },
+    {
+        "name": "test-is24-changes",
+        "title": "TEST price changes and removed listings",
+        "description": "Run it on several days: the first run returns the whole search, later runs only new, price_changed, removed and relisted rows.",
+        "input": {
+            "district": "Potsdam",
+            "operation": "rent",
+            "propertyType": "apartment",
+            "monitoringMode": true,
+            "detectPriceChanges": true,
+            "detectRemovedListings": true
         }
     },
     {

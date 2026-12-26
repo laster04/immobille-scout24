@@ -2,6 +2,7 @@ export const LABELS = {
     DISTRICT_SEARCH: 'DISTRICT_SEARCH',
     PROPERTY_LIST: 'PROPERTY_LIST',
     PROPERTY: 'PROPERTY',
+    KNOWN_CHECK: 'KNOWN_CHECK',
 };
 
 // Result page size hardcoded in the search URLs below

@@ -12,8 +12,17 @@ import {
     parseWebSearchUrl,
     searchUniqueKey,
 } from './ListingSearchHelper.js';
-import { handleDistrictSearch, handleProperty, handlePropertyList } from './routes.js';
-import { initRunState, releaseListing, saveMonitoring } from './state.js';
+import {
+    handleDistrictSearch,
+    handleKnownCheck,
+    handleProperty,
+    handlePropertyList,
+    knownCheckRequest,
+} from './routes.js';
+import { initRunState, releaseListing, runIsFull, saveMonitoring, unreadKnownIds } from './state.js';
+
+// Known listings checked one by one per run. A check earns nothing when nothing changed.
+const MAX_KNOWN_CHECKS = 2000;
 
 await Actor.init();
 
@@ -28,6 +37,8 @@ const {
     operation = 'sale',
     propertyType = 'apartment',
     monitoringMode = false,
+    detectPriceChanges = false,
+    detectRemovedListings = false,
 } = userInput;
 
 if (debugLog) {
@@ -112,7 +123,7 @@ const searchDefinition = Object.fromEntries(
         filters: Object.fromEntries(Object.entries(filters).filter(([key]) => key !== 'sorting')),
     }).filter(([, value]) => value != null && !(Array.isArray(value) && value.length === 0)),
 );
-await initRunState({ maxItems, monitoringMode, searchDefinition });
+await initRunState({ maxItems, monitoringMode, detectPriceChanges, detectRemovedListings, searchDefinition });
 
 const proxyConfiguration = await Actor.createProxyConfiguration(proxy);
 const requestQueue = await Actor.openRequestQueue();
@@ -279,6 +290,8 @@ const crawler = new CheerioCrawler({
                 return handlePropertyList(context, { userInput: normalizedInput });
             case LABELS.PROPERTY:
                 return handleProperty(context);
+            case LABELS.KNOWN_CHECK:
+                return handleKnownCheck(context);
             default:
                 return log.warning('Unknown label');
         }
@@ -293,6 +306,19 @@ const crawler = new CheerioCrawler({
 
 log.info('Starting the crawl.');
 await crawler.run();
+
+// What the searches no longer return was taken down or repriced out of them - each listing is looked
+// up, so none is reported as removed only because a search missed it. The ones checked longest ago
+// go first, the rest gets its turn in the next runs.
+const unread = runIsFull() ? [] : unreadKnownIds();
+if (unread.length > 0) {
+    const ids = unread.slice(0, MAX_KNOWN_CHECKS);
+    log.info(`Checking ${ids.length} of ${unread.length} known listings that the search did not return.`);
+    await crawler.run(
+        ids.map((id) => knownCheckRequest(id, operation)),
+        { purgeRequestQueue: false },
+    );
+}
 await saveMonitoring();
 
 await Actor.exit();

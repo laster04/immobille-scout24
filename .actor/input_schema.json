@@ -214,6 +214,18 @@
             "default": false,
             "sectionCaption": "Monitoring"
         },
+        "detectPriceChanges": {
+            "title": "Monitoring: also price changes",
+            "type": "boolean",
+            "description": "Needs monitoring. Also return known listings whose price went up or down since the last run, with the previous price, the change and the price history. The whole search is read on every run; unchanged listings cost nothing.",
+            "default": false
+        },
+        "detectRemovedListings": {
+            "title": "Monitoring: also removed listings",
+            "type": "boolean",
+            "description": "Needs monitoring. Also return known listings that were taken down (sold, rented or withdrawn), with their last price and days on market. Each one is checked on ImmoScout24 first, so a listing is never reported only because a search missed it. Listings that come back are returned as relisted.",
+            "default": false
+        },
         "maxItems": {
             "title": "Limit the number of items",
             "type": "integer",
